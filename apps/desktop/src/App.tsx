@@ -1,8 +1,30 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { formatTrackDetails } from "./presentation";
 import { loadTrackSelection, saveTrackSelection } from "./selection-store";
 import type { DownloadJob, ManifestInspection, ResolvedTitle, ServiceDescriptor, StorageUsage, Track, TrackSelection } from "./types";
+
+type IconName = "grid" | "scan" | "queue" | "shield" | "film" | "audio" | "subtitle" | "drive" | "activity" | "check" | "arrow" | "link" | "help";
+const iconPaths: Record<IconName, ReactNode> = {
+  grid: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
+  scan: <><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/><circle cx="12" cy="12" r="4"/></>,
+  queue: <><path d="M4 6h16M4 10h12M4 14h8M17 13v7m-3-3 3 3 3-3"/><path d="M4 18h7"/></>,
+  shield: <><path d="m12 2 8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5z"/><path d="m9 12 2 2 4-4"/></>,
+  film: <><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 4v16m10-16v16M3 9h4m10 0h4M3 15h4m10 0h4"/></>,
+  audio: <><path d="M3 12v2m4-6v10m5-15v20m5-15v10m4-6v2"/></>,
+  subtitle: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h4m2 0h4M7 15h7"/></>,
+  drive: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 14h18m-4 3h1m-4 0h1"/></>,
+  activity: <path d="M3 12h4l3-7 4 14 3-7h4"/>,
+  check: <><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></>,
+  arrow: <path d="M5 12h14m-6-6 6 6-6 6"/>,
+  link: <><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2"/></>,
+  help: <><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/></>,
+};
+function Icon({ name, size = 19 }: { name: IconName; size?: number }) {
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{iconPaths[name]}</svg>;
+}
+
 
 const demoManifest = "http://127.0.0.1:4174/master.m3u8";
 
@@ -13,7 +35,9 @@ function defaultTrackSelection(tracks: Track[]): string[] {
 }
 
 function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
@@ -204,31 +228,56 @@ export default function App() {
   const enabledServices = services.filter((service) => service.enabled);
   const visibleTracks = inspection?.tracks.filter((track) => trackFilter === "all" || track.kind === trackFilter) ?? [];
 
+  const activeJobCount = downloadJobs.filter((job) => !["completed","failed","cancelled"].includes(job.state)).length;
+  const outputCount = downloadJobs.filter((job) => job.state === "completed" && job.processed_file).length;
+  const trackCounts = (["video", "audio", "subtitle"] as const).map((kind) => ({kind, count: inspection?.tracks.filter((track) => track.kind === kind).length ?? 0}));
+  const [section, setSection] = useState("overview");
+  function navigate(id: string) {
+    setSection(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
-    <main className="shell">
-      <header>
-          <p className="eyebrow">LOCAL MEDIA CLIENT · PHASE 3</p>
-        <h1>PASTA</h1>
-        <p className="subtitle">Resolve a title, inspect its manifest, and save your track choices.</p>
-      </header>
-
-      <section className="boundary" aria-label="Protected playback policy">
-        <span aria-hidden="true">◈</span>
-        <p>
-          Protected playback stays protected. PASTA can inspect protection metadata but never extracts
-          keys, bypasses licenses, or decrypts protected streams.
-        </p>
-      </section>
-
-      <section className="card">
-        <div className="service-status">
-          <span>{enabledServices.length ? `${enabledServices[0].display_name} ready` : "Loading demo adapter…"}</span>
-          <span className={credentialStoreAvailable ? "vault-ready" : "vault-unavailable"}>
-            {credentialStoreAvailable === undefined ? "Checking secure session storage…" : credentialStoreAvailable ? "OS credential store ready" : "OS credential store unavailable"}
-          </span>
+    <div className="app-frame">
+      <aside className="sidebar" aria-label="Workspace navigation">
+        <a className="brand" href="#overview" onClick={(event) => { event.preventDefault(); navigate("overview"); }}>
+          <span className="brand-mark"><Icon name="film" size={23}/></span>
+          <span><strong>PASTA<span className="brand-period">.</span></strong><small>MEDIA WORKSTATION</small></span>
+        </a>
+        <p className="nav-caption">WORKSPACE</p>
+        <nav>
+          {([{ id: "overview", label: "Overview", icon: "grid" }, { id: "inspector", label: "Manifest inspector", icon: "scan" }, { id: "queue", label: "Download queue", icon: "queue" }, { id: "diagnostics", label: "Diagnostics", icon: "help" }] as const).map((item) => (
+            <button key={item.id} type="button" className={section === item.id ? "nav-link selected" : "nav-link"} aria-current={section === item.id ? "page" : undefined} onClick={() => navigate(item.id)}>
+              <Icon name={item.icon}/><span>{item.label}</span>{item.id === "queue" && activeJobCount > 0 && <b className="nav-count">{activeJobCount}</b>}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-status">
+          <p className="nav-caption">ENGINE STATUS</p>
+          <div className="engine-row"><span className={enabledServices.length ? "dot ready" : "dot pending"}/><span>Demo adapter</span><b>{enabledServices.length ? "Ready" : "Loading"}</b></div>
+          <div className="engine-row"><span className={processorAvailable ? "dot ready" : "dot pending"}/><span>Media tools</span><b>{processorAvailable === undefined ? "Checking" : processorAvailable ? "Ready" : "Missing"}</b></div>
+          <div className="engine-row"><span className={credentialStoreAvailable ? "dot ready" : "dot pending"}/><span>Credential vault</span><b>{credentialStoreAvailable === undefined ? "Checking" : credentialStoreAvailable ? "Ready" : "Unavailable"}</b></div>
         </div>
-        <h2>Resolve a title or manifest</h2>
-        <p className="muted">Enter an HLS/DASH URL or use the demo title <code>clear-hls-demo</code>. Only authorized clear media can later enter a download job.</p>
+        <div className="sidebar-footer"><Icon name="shield" size={21}/><div><strong>Clear-media only</strong><p>Protected media is never downloaded.</p></div></div>
+        <div className="version"><span>LOCAL DESKTOP CLIENT</span><span>V0.1.0</span></div>
+      </aside>
+      <main className="shell" id="overview">
+        <div className="topbar"><span>Workspace <span className="breadcrumb-separator">/</span> <strong>Media operations</strong></span><span className="online-badge"><span className="dot ready"/> Local workspace</span></div>
+        <header className="dashboard-header">
+          <div><p className="eyebrow"><span className="accent-line"/> MEDIA OPERATIONS / OVERVIEW</p><h1>Media workspace<span className="brand-period">.</span></h1><p className="subtitle">Inspect manifests, select tracks and package verified media into local files.</p></div>
+          <button className="secondary quick-link" type="button" onClick={() => navigate("inspector")}><Icon name="scan"/> New inspection <Icon name="arrow" size={16}/></button>
+        </header>
+        <section className="metrics" aria-label="Workspace metrics">
+          <article className="metric"><span className="metric-icon indigo"><Icon name="activity" size={21}/></span><div><span>Active jobs</span><strong>{activeJobCount}</strong><small>{downloadJobs.length} total jobs in workspace</small></div></article>
+          <article className="metric"><span className="metric-icon mint"><Icon name="check" size={21}/></span><div><span>MKV outputs</span><strong>{outputCount}</strong><small>Completed local media files</small></div></article>
+          <article className="metric"><span className="metric-icon gold"><Icon name="drive" size={21}/></span><div><span>Local storage</span><strong>{storageUsage ? formatBytes(storageUsage.used_bytes) : "—"}</strong><small>{storageUsage ? `of ${formatBytes(storageUsage.quota_bytes)} capacity` : "Checking storage..."}</small></div></article>
+        </section>
+        <div className="workspace-grid">
+          <div className="primary-column">
+            <section className="card inspector" id="inspector">
+              <div className="panel-heading"><span className="panel-icon"><Icon name="scan" size={22}/></span><div><p className="eyebrow">01 / DISCOVER</p><h2>Manifest inspector</h2></div><span className="protocol-chip">HLS / DASH</span></div>
+              <p className="muted">Resolve a title or manifest URL to discover video, audio and subtitle tracks. Use the bundled local demo to explore the workflow.</p>
+
         <form onSubmit={inspect}>
           <label htmlFor="source-url">Manifest URL or demo title</label>
           <div className="form-row">
@@ -245,10 +294,12 @@ export default function App() {
             </button>
           </div>
         </form>
+        <div className="service-status"><span><Icon name="link" size={12}/> {enabledServices.length ? enabledServices[0].display_name + " ready" : "Loading demo adapter"}</span><span className={credentialStoreAvailable ? "vault-ready" : "vault-unavailable"}>{credentialStoreAvailable === undefined ? "Checking credential vault" : credentialStoreAvailable ? "Credential vault ready" : "Credential vault unavailable"}</span></div>
+        <div className="boundary" aria-label="Protected playback policy"><Icon name="shield"/><p>Use authorized clear media only. Protected or unknown media cannot enter the download pipeline.</p></div>
         {error && <p className="error" role="alert">{error}</p>}
       </section>
 
-      {inspection && (
+      {inspection ? (
         <section className="card result" aria-live="polite">
           <div className="result-heading">
             <div>
@@ -258,6 +309,7 @@ export default function App() {
             <span className={`status ${inspection.protection}`}>{inspection.protection}</span>
           </div>
 
+          <div className="track-counts">{trackCounts.map(({kind,count}) => <div className="track-count" key={kind}><Icon name={kind === "video" ? "film" : kind} size={15}/>{kind}<b>{count}</b></div>)}</div>
           <div className="track-list">
             <div className="track-list-heading">
               <strong>Track selection</strong>
@@ -285,7 +337,7 @@ export default function App() {
                   disabled={!selectionReady}
                   onChange={() => toggleTrack(track)}
                 />
-                <span className="kind">{track.kind}</span>
+                <span className={`kind ${track.kind}`}><Icon name={track.kind === "video" ? "film" : track.kind} size={13}/>{track.kind}</span>
                 <span className="track-copy">
                   <strong>{track.label}</strong>
                   <span>{formatTrackDetails(track) || "No additional track metadata"}</span>
@@ -312,11 +364,12 @@ export default function App() {
             </div>
           )}
         </section>
-      )}
+      ) : <section className="card empty-result"><Icon name="scan" size={32}/><strong>Ready to inspect</strong><p>Resolve a manifest to see protection status, video, audio and subtitle tracks.</p></section>}
+      </div>
+      <div className="secondary-column">
 
-      {downloadJobs.length > 0 && (
-        <section className="card queue" aria-live="polite">
-          <h2>Download queue</h2>
+        <section className="card queue" id="queue" aria-live="polite">
+          <div className="panel-heading"><span className="panel-icon"><Icon name="queue" size={22}/></span><div><p className="eyebrow">02 / EXECUTE</p><h2>Download queue</h2></div><span className="protocol-chip">{downloadJobs.length} JOBS</span></div>
           <p className="muted">Downloads resume from verified checkpoints. Clear HLS video, optional audio, and up to 8 WebVTT subtitle tracks can be processed locally.</p>
           {storageUsage && (
             <div className="storage-status" aria-label="PASTA local storage">
@@ -333,11 +386,12 @@ export default function App() {
           )}
           {processorAvailable === undefined && <p className="muted">Checking local FFmpeg tools…</p>}
           {processorAvailable === false && <p className="warning">FFmpeg and FFprobe were not found. Install them and add them to PATH to create MKV files.</p>}
+          {downloadJobs.length === 0 && <p className="empty-queue">No download jobs yet. Select tracks to create one.</p>}
           {downloadJobs.map((job) => (
             <div className="queue-item" key={job.id}>
               <div>
                 <strong>{job.id.slice(0, 18)}</strong>
-                <span>{job.state} · attempt {job.attempts}/{job.retry_policy.max_attempts}</span>
+                <span className={`queue-status ${job.state}`}><span className={job.state === "completed" ? "dot ready" : "dot pending"}/>{job.state}</span><span>Attempt {job.attempts}/{job.retry_policy.max_attempts}</span>
                 {job.error_code && <span className="queue-error">{job.error_code.replaceAll("_", " ")}</span>}
                 {job.processed_file && <span>Created: {job.processed_file.split(/[\\/]/).at(-1)}</span>}
                 {job.processed_file && job.selection.subtitle_track_ids.length > 0 && (
@@ -376,16 +430,18 @@ export default function App() {
             </div>
           ))}
         </section>
-      )}
-
-      <section className="card support" aria-label="Support diagnostics">
-        <h2>Support diagnostics</h2>
+      <section className="card support" id="diagnostics" aria-label="Support diagnostics">
+        <div className="panel-heading"><span className="panel-icon"><Icon name="help" size={22}/></span><div><p className="eyebrow">03 / SUPPORT</p><h2>Support diagnostics</h2></div></div>
         <p className="muted">Export a small troubleshooting file with redacted events and job summaries. It excludes source URLs, titles, media filenames, and session data.</p>
         <button type="button" onClick={() => void exportDiagnostics()} disabled={diagnosticsBusy}>
           {diagnosticsBusy ? "Preparing…" : "Export diagnostics"}
         </button>
         {diagnosticsPath && <p className="muted" role="status">Saved to {diagnosticsPath}</p>}
       </section>
+      </div>
+      </div>
+      <p className="footer-note"><Icon name="shield" size={14}/> Local-first workflow · No protected media decryption · No cloud upload</p>
     </main>
+    </div>
   );
 }

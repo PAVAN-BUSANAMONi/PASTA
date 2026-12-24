@@ -6,7 +6,9 @@ PASTA is a personal software-engineering project that explores secure desktop ar
 
 ## Live application screenshots
 
-Captured from the actual running Windows desktop application on 24 December 2026 using the repository's synthetic HLS fixture. These are not mockups.
+The desktop workspace features a responsive dashboard with a navigable sidebar, live queue/output/storage metrics, manifest and track cards, real engine readiness, and state-aware job controls. Its layout adapts to narrower windows without changing native media or protection behavior.
+
+The screenshots below show the earlier interface, captured from the actual running Windows desktop application on 24 December 2026. Updated desktop captures will replace them after visual verification.
 
 ### 1. Dashboard and manifest entry
 ![PASTA dashboard with local manifest entry](docs/screenshots/01-dashboard.png)
