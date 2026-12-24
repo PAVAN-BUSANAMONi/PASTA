@@ -4,6 +4,22 @@
 
 PASTA is a personal software-engineering project that explores secure desktop architecture, asynchronous job management, protocol parsing, persistence, and local media processing. It is not a streaming service, content provider, or DRM bypass tool.
 
+## Live application screenshots
+
+Captured from the actual running Windows desktop application on 24 December 2026 using the repository's synthetic HLS fixture. These are not mockups.
+
+### 1. Dashboard and manifest entry
+![PASTA dashboard with local manifest entry](docs/screenshots/01-dashboard.png)
+
+### 2. Live HLS inspection and track selection
+![Clear HLS manifest with 1080p video, English audio and subtitle selected](docs/screenshots/02-manifest-tracks.png)
+
+### 3. Download and local MKV output
+![Completed download queue showing MKV output and embedded subtitle](docs/screenshots/03-completed-output.png)
+
+The demo was downloaded and remuxed successfully. FFprobe confirmed a **1920 × 1080 H.264 video stream, AAC audio, one embedded SubRip subtitle, and a 6.037-second MKV** (359,155 bytes). [View a still frame extracted from the generated synthetic MKV](docs/screenshots/04-mkv-output-frame.png). The source fixture is a synthetic test pattern, not a commercial video.
+
+
 ## Problem and motivation
 
 Media manifests can expose multiple video qualities, audio languages, and subtitles. A local workflow needs to inspect those options, preserve user choices, handle interrupted transfers, and validate output without mixing sensitive account material with downloaded data. PASTA separates these concerns into explicit native-domain contracts and a responsive desktop interface.
@@ -105,6 +121,8 @@ pnpm desktop:dev
 Output: `Downloads/PASTA/<job-id>/clear-media.mkv`. Saved subtitle sidecars are placed alongside it. The included fixture is synthetic and intended for local development and testing.
 
 ## Verification and distribution
+
+**Validated on Windows (24 December 2026):** TypeScript and Rust checks passed; 4 Vitest + 31 Rust core + 8 native tests passed (43 total, 0 failures). One opt-in native fixture smoke test was skipped by the default suite; the actual UI demo above was separately exercised end-to-end, and the generated MKV was verified with FFprobe.
 
 ```powershell
 pnpm check        # TypeScript and Rust compile checks
