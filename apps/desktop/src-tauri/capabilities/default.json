@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capabilities for the primary PASTA window.",
+  "windows": ["main"],
+  "permissions": ["core:default", "opener:default"]
+}
+

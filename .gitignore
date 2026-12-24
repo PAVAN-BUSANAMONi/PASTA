@@ -1,0 +1,37 @@
+# Dependencies and package caches
+node_modules/
+.pnpm-store/
+
+# Generated output
+dist/
+target/
+work/
+outputs/
+coverage/
+*.exe
+*.msi
+*.msix
+*.dmg
+*.AppImage
+
+# Local development settings
+.claude/
+.vscode/
+.idea/
+.env
+.env.*
+!.env.example
+*.local
+*.log
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.pem
+*.pfx
+*.p12
+*.key
+*.mkv
+.DS_Store
+Thumbs.db

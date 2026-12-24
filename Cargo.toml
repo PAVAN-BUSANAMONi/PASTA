@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/pasta-core",
+  "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+version = "0.1.0"
+

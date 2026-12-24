@@ -1,0 +1,19 @@
+{
+  "name": "pasta",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.28.2",
+  "scripts": {
+    "dev": "pnpm --filter @pasta/desktop dev",
+    "desktop:dev": "pnpm --filter @pasta/desktop tauri dev",
+    "build": "pnpm --filter @pasta/desktop build",
+    "check": "pnpm --filter @pasta/desktop check && cargo check --workspace",
+    "test": "pnpm --filter @pasta/desktop test && cargo test --workspace",
+    "demo:serve": "node tools/serve-clear-fixture.mjs",
+    "release:windows": "pnpm --filter @pasta/desktop release:windows"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  }
+}
+
